@@ -61,7 +61,7 @@
   <div class="bar"><span id="place"></span><button id="change">Değiştir</button></div>
 
   <div class="today" id="today">Sıcaklık alınıyor…</div>
-  <p class="note">Bugünün sıcaklığı gün bitene kadar tahmindir, biraz değişebilir.</p>
+  <p class="note">Renk, günün en yüksek sıcaklığına göre. Gün bitene kadar tahmindir, biraz değişebilir.</p>
 
   <h2>Son günler</h2>
   <ul id="last"></ul>
@@ -78,7 +78,7 @@
 </main>
 
 <script>
-// [üst sınır, renk adı, renk kodu] — ortalama yuvarlanır
+// [üst sınır, renk adı, renk kodu] — günün en yükseği yuvarlanır
 const COLORS = [
   [3,  "Kırık beyaz", "#f5f2ea"],
   [6,  "Turkuaz",     "#40d6d1"],
@@ -110,11 +110,11 @@ function todayTR() {
 async function fetchDays(lat, lon, today) {
   const end = today > "2027-12-31" ? "2027-12-31" : today;
   const url = "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-    "&daily=temperature_2m_mean&timezone=Europe%2FIstanbul&start_date=2027-01-01&end_date=" + end;
+    "&models=gfs_seamless&daily=temperature_2m_max&timezone=Europe%2FIstanbul&start_date=2027-01-01&end_date=" + end;
   const r = await fetch(url);
   if (!r.ok) throw new Error(r.status);
   const j = await r.json();
-  return j.daily.time.map((d, i) => [d, j.daily.temperature_2m_mean[i]]);
+  return j.daily.time.map((d, i) => [d, j.daily.temperature_2m_max[i]]);
 }
 
 function row(c, left, right) {
@@ -132,7 +132,7 @@ async function show() {
   const {name, lat, lon} = place();
   $("place").textContent = "📍 " + name;
   const today = todayTR();
-  const key = "battaniye2027-" + name;
+  const key = "battaniye2027max-" + name;
   const saved = load(key);   // biten günler burada sabit kalır: örülen gün sonradan renk değiştirmesin
 
   $("today").textContent = "Sıcaklık alınıyor…";
@@ -153,7 +153,8 @@ async function show() {
     const el = $("today");
     el.innerHTML = "<div></div><div class='temp'></div><div class='name'></div>";
     el.children[0].textContent = dateTR(today);
-    el.children[1].textContent = deg(t);
+    el.children[1].textContent = "En yüksek " + deg(t);
+    el.children[1].style.fontSize = "38px";
     el.children[2].textContent = c[1];
     el.style.background = c[2];
     // koyu zeminde beyaz yazı
