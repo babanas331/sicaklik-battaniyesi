@@ -63,6 +63,12 @@
   <div class="today" id="today">Sıcaklık alınıyor…</div>
   <p class="note">Renk, günün en yüksek sıcaklığına göre. Gün bitene kadar tahmindir, biraz değişebilir.</p>
 
+  <div id="tomorrowBox" hidden>
+    <h2>Yarın</h2>
+    <ul id="tomorrow"></ul>
+    <p class="note">Şu anki tahmin. Yarın değişebilir, örmeden önce tekrar bak.</p>
+  </div>
+
   <h2>Son günler</h2>
   <ul id="last"></ul>
 
@@ -107,8 +113,10 @@ function todayTR() {
   return d < "2027-01-01" ? "2027-01-01" : d;
 }
 
-async function fetchDays(lat, lon, today) {
-  const end = today > "2027-12-31" ? "2027-12-31" : today;
+const nextDay = d => new Date(Date.parse(d + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+
+async function fetchDays(lat, lon, last) {
+  const end = last > "2027-12-31" ? "2027-12-31" : last;
   const url = "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
     "&models=gfs_seamless&daily=temperature_2m_max&timezone=Europe%2FIstanbul&start_date=2027-01-01&end_date=" + end;
   const r = await fetch(url);
@@ -139,11 +147,17 @@ async function show() {
   $("today").style.cssText = "";
 
   let fresh = [], offline = false;
-  try { fresh = await fetchDays(lat, lon, today); } catch { offline = true; }
+  try { fresh = await fetchDays(lat, lon, nextDay(today)); } catch { offline = true; }
   if (mine !== request) return;
 
   const days = Object.assign({}, saved);
-  for (const [d, t] of fresh) if (t !== null && !(d in saved)) days[d] = t;
+  for (const [d, t] of fresh) if (d <= today && t !== null && !(d in saved)) days[d] = t;
+
+  // yarın sadece gösterilir; battaniyeye ve kayda girmez
+  const tom = fresh.find(([d, t]) => d > today && t !== null);
+  $("tomorrowBox").hidden = !tom;
+  if (tom) $("tomorrow").replaceChildren(row(colorOf(tom[1]), dateTR(tom[0]) + " · " + colorOf(tom[1])[1], deg(tom[1])));
+
   const done = {};
   for (const d in days) if (d < today) done[d] = days[d];
   save(key, done);
@@ -291,6 +305,7 @@ $("legend").replaceChildren(...COLORS.map((c, i) => row(c, c[1],
   i === 0 ? c[0] + "°C ve altı" : i === COLORS.length - 1 ? (COLORS[i-1][0] + 1) + "°C ve üstü" : (COLORS[i-1][0] + 1) + "–" + c[0] + "°C")));
 if (place()) { screen(false); show(); } else screen(true);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && place()) show(); });
+setInterval(() => { if (!document.hidden && place()) show(); }, 15 * 60 * 1000);
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>
